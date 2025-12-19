@@ -1,0 +1,65 @@
+version: '3.8'
+
+services:
+  frontend:
+    build: .
+    image: stevxd97/visitor-counter-frontend:latest
+    container_name: visitor-frontend
+    ports:
+      - "80:80"
+    depends_on:
+      - backend
+    restart: unless-stopped
+    networks:
+      - visitor-network
+
+  backend:
+    image: stevxd97/visitor-counter-backend:latest
+    container_name: visitor-backend
+    environment:
+      - PORT=3000
+      - ENVIRONMENT=${ENVIRONMENT:-development}
+      - DB_HOST=database
+      - DB_USER=appuser
+      - DB_PASSWORD=apppassword
+      - DB_NAME=visitor_counter
+    depends_on:
+      database:
+        condition: service_healthy
+    restart: unless-stopped
+    networks:
+      - visitor-network
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  database:
+    image: mysql:8.0
+    container_name: visitor-database
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword
+      MYSQL_DATABASE: visitor_counter
+      MYSQL_USER: appuser
+      MYSQL_PASSWORD: apppassword
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ../DATABASE/init.sql:/docker-entrypoint-initdb.d/init.sql
+    restart: unless-stopped
+    networks:
+      - visitor-network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpassword"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+volumes:
+  mysql_data:
+
+networks:
+  visitor-network:
+    driver: bridge

@@ -1,0 +1,89 @@
+name: Frontend CI/CD
+
+on:
+  push:
+    branches: [ qa, main ]
+    paths:
+      - 'FRONTEND/**'
+      - '.github/workflows/frontend.yml'
+  pull_request:
+    branches: [ qa, main ]
+    paths:
+      - 'FRONTEND/**'
+
+jobs:
+  build-and-push-qa:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/qa'
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+
+    - name: Login to DockerHub
+      uses: docker/login-action@v3
+      with:
+        username: ${{ secrets.DOCKERHUB_USERNAME }}
+        password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+    - name: Extract metadata
+      id: meta
+      uses: docker/metadata-action@v5
+      with:
+        images: stevxd97/visitor-counter-frontend
+        tags: |
+          type=raw,value=qa
+          type=sha,prefix=qa-
+
+    - name: Build and push
+      uses: docker/build-push-action@v5
+      with:
+        context: ./FRONTEND
+        push: ${{ github.event_name == 'push' }}
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}
+        cache-from: type=registry,ref=stevxd97/visitor-counter-frontend:buildcache
+        cache-to: type=registry,ref=stevxd97/visitor-counter-frontend:buildcache,mode=max
+
+  build-and-push-production:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main'
+    environment:
+      name: production
+      url: http://production-url.com
+    
+    steps:
+    - name: Checkout code
+      uses: actions/checkout@v4
+
+    - name: Set up Docker Buildx
+      uses: docker/setup-buildx-action@v3
+
+    - name: Login to DockerHub
+      uses: docker/login-action@v3
+      with:
+        username: ${{ secrets.DOCKERHUB_USERNAME }}
+        password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+    - name: Extract metadata
+      id: meta
+      uses: docker/metadata-action@v5
+      with:
+        images: stevxd97/visitor-counter-frontend
+        tags: |
+          type=raw,value=latest
+          type=raw,value=production
+          type=sha,prefix=prod-
+
+    - name: Build and push
+      uses: docker/build-push-action@v5
+      with:
+        context: ./FRONTEND
+        push: ${{ github.event_name == 'push' }}
+        tags: ${{ steps.meta.outputs.tags }}
+        labels: ${{ steps.meta.outputs.labels }}
+        cache-from: type=registry,ref=stevxd97/visitor-counter-frontend:buildcache
+        cache-to: type=registry,ref=stevxd97/visitor-counter-frontend:buildcache,mode=max
